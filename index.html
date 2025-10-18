@@ -1,112 +1,221 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>نظام تسجيل طلبة - كلية القانون</title>
-  <link rel="stylesheet" href="style.css">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>نظام كلية القانون</title>
+  <style>
+    body {
+      font-family: 'Cairo', sans-serif;
+      background: linear-gradient(135deg, #2c3e50, #3498db);
+      color: #fff;
+      text-align: center;
+      min-height: 100vh;
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+    }
+    .container {
+      background: rgba(255,255,255,0.1);
+      padding: 25px;
+      border-radius: 15px;
+      width: 90%;
+      max-width: 500px;
+      box-shadow: 0 0 15px rgba(0,0,0,0.3);
+    }
+    h2 {
+      margin-bottom: 15px;
+    }
+    input, button {
+      width: 100%;
+      padding: 10px;
+      margin: 8px 0;
+      border-radius: 8px;
+      border: none;
+      font-size: 16px;
+    }
+    input {
+      background: rgba(255,255,255,0.8);
+      color: #333;
+    }
+    button {
+      background: #27ae60;
+      color: #fff;
+      cursor: pointer;
+      transition: 0.3s;
+    }
+    button:hover {
+      background: #219150;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 10px;
+    }
+    th, td {
+      padding: 8px;
+      border-bottom: 1px solid rgba(255,255,255,0.2);
+    }
+    .logout {
+      background: #e74c3c;
+      margin-top: 10px;
+    }
+  </style>
 </head>
 <body>
-  <div class="app">
-    <aside class="sidebar">
-      <div class="brand">
-        <div class="logo">⚖️</div>
-        <div>
-          <h1>كلية القانون</h1>
-          <p class="muted">نظام تسجيل الطلبة</p>
-        </div>
-      </div>
 
-      <nav class="nav">
-        <button id="navRegister" class="nav-btn active">تسجيل طالب</button>
-        <button id="navStudentView" class="nav-btn">واجهة الطالب</button>
-        <button id="navAdmin" class="nav-btn">لوحة الأدمن</button>
-      </nav>
-
-      <div class="foot muted">البيانات مخزّنة محلياً في المتصفح</div>
-    </aside>
-
-    <main class="main">
-      <!-- Register -->
-      <section id="registerSection" class="panel">
-        <h2>تسجيل طالب جديد</h2>
-        <p class="muted">أدخل اسم الطالب وسيتم إعطاؤه رقم دراسي فريد. بعد التسجيل سيظهر له صفحته الشخصية.</p>
-
-        <form id="registerForm" onsubmit="return false;" class="form-row">
-          <input id="studentName" type="text" placeholder="اسم الطالب" required>
-          <button id="registerBtn">سجل الآن</button>
-        </form>
-
-        <div id="regMessage" class="message"></div>
-      </section>
-
-      <!-- Student View -->
-      <section id="studentSection" class="panel hidden">
-        <div id="studentCard" class="card centered">
-          <!-- content injected by JS -->
-        </div>
-      </section>
-
-      <!-- Admin Panel -->
-      <section id="adminSection" class="panel hidden">
-        <div class="admin-top">
-          <div>
-            <strong>حالة الأدمن:</strong> <span id="adminStatus">غير متصل</span>
-          </div>
-          <div>
-            <button id="openAdminModal" class="ghost">تسجيل دخول الأدمن</button>
-          </div>
-        </div>
-
-        <div class="card">
-          <h3>قائمة الطلبة</h3>
-          <table class="students-table">
-            <thead>
-              <tr><th>الاسم</th><th>الرقم الدراسي</th><th>المجموع</th><th>النسبة</th><th>التقدير</th><th>إجراءات</th></tr>
-            </thead>
-            <tbody id="studentsTableBody">
-              <!-- rows by JS -->
-            </tbody>
-          </table>
-        </div>
-      </section>
-    </main>
+  <div class="container" id="loginSection">
+    <h2>تسجيل الدخول</h2>
+    <input type="text" id="studentName" placeholder="أدخل اسمك الكامل">
+    <button onclick="studentLogin()">تسجيل كطالب</button>
+    <hr>
+    <input type="password" id="adminPass" placeholder="رمز الأدمن">
+    <button onclick="adminLogin()">دخول الأدمن</button>
   </div>
 
-  <!-- Admin Login Modal -->
-  <div id="adminModal" class="modal hidden">
-    <div class="modal-card">
-      <h3>دخول الأدمن</h3>
-      <p class="muted">أدخل رمز الأدمن (أربعة أصفار)</p>
-      <input id="adminPass" type="password" placeholder="••••">
-      <div class="modal-actions">
-        <button id="adminLoginBtn">دخول</button>
-        <button id="adminCloseBtn" class="ghost">إلغاء</button>
-      </div>
-      <p id="adminErr" class="error hidden">رمز خاطئ</p>
-    </div>
+  <div class="container" id="studentSection" style="display:none;">
+    <h2>بيانات الطالب</h2>
+    <p><strong>الاسم:</strong> <span id="sName"></span></p>
+    <p><strong>الرقم الدراسي:</strong> <span id="sID"></span></p>
+    <table>
+      <thead>
+        <tr><th>المادة</th><th>الدرجة</th></tr>
+      </thead>
+      <tbody id="studentGrades"></tbody>
+    </table>
+    <button class="logout" onclick="logout()">تسجيل خروج</button>
   </div>
 
-  <!-- Edit Grades Modal (Admin) -->
-  <div id="editModal" class="modal hidden">
-    <div class="modal-card">
-      <h3>تعديل الدرجات</h3>
-      <div id="editStudentInfo" class="muted"></div>
-
-      <form id="gradesForm" onsubmit="return false;">
-        <label>القانون الدستوري <input type="number" min="0" max="100" id="g1"></label>
-        <label>القانون الجنائي <input type="number" min="0" max="100" id="g2"></label>
-        <label>القانون المدني <input type="number" min="0" max="100" id="g3"></label>
-        <label>القانون التجاري <input type="number" min="0" max="100" id="g4"></label>
-
-        <div class="modal-actions">
-          <button id="saveGradesBtn">حفظ</button>
-          <button id="closeEditBtn" class="ghost">إلغاء</button>
-        </div>
-      </form>
-    </div>
+  <div class="container" id="adminSection" style="display:none;">
+    <h2>لوحة التحكم (أدمن)</h2>
+    <table id="studentsTable">
+      <thead>
+        <tr>
+          <th>الاسم</th><th>الرقم الدراسي</th><th>درجات</th><th>مجموع</th><th>النسبة</th><th>التقدير</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+    <button class="logout" onclick="logout()">تسجيل خروج</button>
   </div>
 
-  <script src="app.js"></script>
+  <script>
+    const subjects = ["القانون الدستوري","القانون الجنائي","القانون المدني","القانون التجاري"];
+    let students = JSON.parse(localStorage.getItem('students') || '[]');
+
+    function generateID() {
+      const date = new Date();
+      const stamp = date.getFullYear().toString().slice(-2) + (date.getMonth()+1).toString().padStart(2,'0') + date.getDate().toString().padStart(2,'0');
+      const rand = Math.floor(Math.random()*9000)+1000;
+      return `QL-${stamp}-${rand}`;
+    }
+
+    function saveData() {
+      localStorage.setItem('students', JSON.stringify(students));
+    }
+
+    function studentLogin() {
+      const name = document.getElementById('studentName').value.trim();
+      if(!name){alert("يرجى إدخال الاسم"); return;}
+      let student = students.find(s=>s.name===name);
+      if(!student){
+        student = {name, id:generateID(), grades:{}, total:0, percent:0, gradeText:""};
+        students.push(student);
+        saveData();
+      }
+      localStorage.setItem('currentUser', name);
+      localStorage.setItem('role', 'student');
+      showStudentPage(student);
+    }
+
+    function adminLogin() {
+      const pass = document.getElementById('adminPass').value.trim();
+      if(pass === "0000"){
+        localStorage.setItem('role','admin');
+        showAdminPage();
+      } else {
+        alert("رمز الأدمن غير صحيح");
+      }
+    }
+
+    function showStudentPage(student){
+      document.getElementById('loginSection').style.display='none';
+      document.getElementById('studentSection').style.display='block';
+      document.getElementById('sName').textContent = student.name;
+      document.getElementById('sID').textContent = student.id;
+      const tbody = document.getElementById('studentGrades');
+      tbody.innerHTML='';
+      subjects.forEach(sub=>{
+        const grade = student.grades[sub] ?? '---';
+        tbody.innerHTML += `<tr><td>${sub}</td><td>${grade}</td></tr>`;
+      });
+    }
+
+    function showAdminPage(){
+      document.getElementById('loginSection').style.display='none';
+      document.getElementById('adminSection').style.display='block';
+      const tbody = document.querySelector('#studentsTable tbody');
+      tbody.innerHTML='';
+      students.forEach((s,i)=>{
+        const row = document.createElement('tr');
+        let gradesHTML = '';
+        subjects.forEach(sub=>{
+          const val = s.grades[sub] ?? '';
+          gradesHTML += `<input type='number' min='0' max='100' style='width:50px;' value='${val}' oninput='updateGrade(${i},"${sub}",this.value)'> `;
+        });
+        row.innerHTML = `
+          <td>${s.name}</td>
+          <td>${s.id}</td>
+          <td>${gradesHTML}</td>
+          <td>${s.total||0}</td>
+          <td>${s.percent||0}%</td>
+          <td>${s.gradeText||''}</td>
+        `;
+        tbody.appendChild(row);
+      });
+    }
+
+    function updateGrade(index, subject, value){
+      students[index].grades[subject] = parseFloat(value)||0;
+      calcGrades(students[index]);
+      saveData();
+      showAdminPage();
+    }
+
+    function calcGrades(student){
+      const vals = Object.values(student.grades);
+      const total = vals.reduce((a,b)=>a+b,0);
+      const percent = Math.round(total / (subjects.length));
+      let gradeText="";
+      if(percent>=90) gradeText="ممتاز";
+      else if(percent>=80) gradeText="جيد جدًا";
+      else if(percent>=70) gradeText="جيد";
+      else if(percent>=60) gradeText="مقبول";
+      else gradeText="راسب";
+      student.total = total;
+      student.percent = percent;
+      student.gradeText = gradeText;
+    }
+
+    function logout(){
+      localStorage.removeItem('currentUser');
+      localStorage.removeItem('role');
+      document.getElementById('studentSection').style.display='none';
+      document.getElementById('adminSection').style.display='none';
+      document.getElementById('loginSection').style.display='block';
+    }
+
+    window.onload = ()=>{
+      const role = localStorage.getItem('role');
+      if(role==='student'){
+        const name = localStorage.getItem('currentUser');
+        const st = students.find(s=>s.name===name);
+        if(st) showStudentPage(st);
+      }
+      if(role==='admin'){ showAdminPage(); }
+    }
+  </script>
 </body>
 </html>

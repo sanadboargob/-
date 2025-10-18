@@ -1,3 +1,5 @@
+// app.js - نسخة مصحّحة مع تحقق من صلاحية الأدمن (isAdmin) وسجلات تصحيح
+
 // Keys
 const LS_KEY = "law_students_v2";
 const COUNTER_KEY = "law_students_counter_v2";
@@ -13,8 +15,17 @@ const SUBJECTS = [
 
 // DOM helpers
 const $ = id => document.getElementById(id);
-const show = el => el.classList.remove('hidden');
-const hide = el => el.classList.add('hidden');
+const show = el => el && el.classList.remove('hidden');
+const hide = el => el && el.classList.add('hidden');
+
+function isAdminLogged() {
+  // نحتفظ بالعلم في sessionStorage أثناء الجلسة
+  return sessionStorage.getItem('isAdmin') === '1';
+}
+function setAdminLogged(val) {
+  if(val) sessionStorage.setItem('isAdmin','1');
+  else sessionStorage.removeItem('isAdmin');
+}
 
 // storage helpers
 function loadStudents(){
@@ -39,20 +50,25 @@ function generateStudyId(){
 
 // grade calculation
 function calculateGrades(grades){
-  // grades: array of 4 numbers (or null)
   const numeric = grades.map(g => (g===null||g===undefined||g==="" ? null : Number(g)));
   const valid = numeric.filter(x => x !== null && !isNaN(x));
   if(valid.length === 0) return { sum: null, percent: null, gradeText: '-' };
   const sum = numeric.reduce((acc, v) => acc + (v===null ? 0 : v), 0);
   const percent = (sum / (SUBJECTS.length * 100)) * 100;
   let text = '';
-  // تقدير: >=90 ممتاز, 80-89 جيد جداً, 70-79 جيد, 60-69 مقبول, <60 راسب
   if(percent >= 90) text = 'ممتاز';
   else if(percent >= 80) text = 'جيد جدًا';
   else if(percent >= 70) text = 'جيد';
   else if(percent >= 60) text = 'مقبول';
   else text = 'راسب';
   return { sum, percent: Number(percent.toFixed(2)), gradeText: text };
+}
+
+// escape
+function escapeHtml(text){
+  return String(text).replace(/[&<>\"']/g, function(m){
+    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":"&#39;"}[m];
+  });
 }
 
 // UI state
@@ -63,7 +79,6 @@ const adminModal = $('adminModal');
 const editModal = $('editModal');
 
 function switchTo(section){
-  // simple nav
   $('navRegister').classList.remove('active');
   $('navStudentView').classList.remove('active');
   $('navAdmin').classList.remove('active');
@@ -109,10 +124,8 @@ function renderStudentView(){
   const s = students.find(x => x.studyId === currentId);
   if(!s){ container.innerHTML = `<p class="muted">لم يتم العثور على بياناتك. قد يكون تم حذفها.</p>`; return; }
 
-  // build student UI
   const grades = s.grades || [null,null,null,null];
   const calc = calculateGrades(grades);
-  // card content
   const frag = document.createElement('div');
   frag.innerHTML = `
     <h2>${escapeHtml(s.name)}</h2>
@@ -160,25 +173,34 @@ $('adminCloseBtn').addEventListener('click', ()=>{ hide(adminModal); });
 
 $('adminLoginBtn').addEventListener('click', ()=>{
   const pass = $('adminPass').value.trim();
+  console.log('محاولة دخول أدمن برمز:', pass);
   if(pass === ADMIN_CODE){
     hide(adminModal);
     $('adminStatus').textContent = 'متصل (أدمن)';
-    // expose admin-only functions and render list
+    setAdminLogged(true);
+    console.log('تم تسجيل دخول الأدمن.');
     renderAdminTable();
     switchTo('admin');
   } else {
     $('adminErr').classList.remove('hidden');
+    setAdminLogged(false);
+    console.warn('رمز الأدمن خاطئ.');
   }
 });
 
 // render admin table
 function renderAdminTable(){
+  if(!isAdminLogged()){
+    // منع العرض إذا لم يكن أدمن
+    $('studentsTableBody').innerHTML = `<tr><td colspan="6" class="muted" style="text-align:center">يتوجّب تسجيل دخول الأدمن لعرض هذه البيانات</td></tr>`;
+    return;
+  }
+
   const tbody = $('studentsTableBody');
   tbody.innerHTML = '';
   const students = loadStudents();
   if(students.length === 0){ tbody.innerHTML = `<tr><td colspan="6" class="muted" style="text-align:center">لا يوجد طلاب مسجّلين</td></tr>`; return; }
 
-  // show newest first
   const rows = students.slice().reverse().map(s => {
     const calc = calculateGrades(s.grades || [null,null,null,null]);
     return `<tr>
@@ -197,12 +219,12 @@ function renderAdminTable(){
   tbody.innerHTML = rows;
 }
 
-// admin actions (exposed to global so inline onclick can call)
+// admin actions (exposed globally)
 window.adminView = function(studyId){
+  if(!isAdminLogged()){ alert('يجب أن تكون متصلاً كأدمن لعرض التفاصيل'); return; }
   const students = loadStudents();
   const s = students.find(x=>x.studyId === studyId);
   if(!s) return alert('لم يتم العثور على الطالب');
-  // show full details in alert (or could be modal). We'll use alert for simplicity.
   const calc = calculateGrades(s.grades || [null,null,null,null]);
   let msg = `الاسم: ${s.name}\nالرقم: ${s.studyId}\nتاريخ التسجيل: ${s.added}\n\nدرجات:\n`;
   SUBJECTS.forEach((sub,i)=>{
@@ -213,24 +235,27 @@ window.adminView = function(studyId){
 };
 
 window.adminDelete = function(studyId){
+  if(!isAdminLogged()){ alert('يجب أن تكون أدمن لحذف الطلاب'); return; }
   if(!confirm('هل تريد حذف هذا الطالب نهائياً؟')) return;
   let students = loadStudents();
   students = students.filter(s=>s.studyId !== studyId);
   saveStudents(students);
   renderAdminTable();
-  // if deleted student was current session student, clear session
   if(sessionStorage.getItem('currentStudentId') === studyId) sessionStorage.removeItem('currentStudentId');
 };
 
 // edit grades modal
 let editTargetId = null;
 window.openEditGrades = function(studyId){
+  if(!isAdminLogged()){
+    alert('الدخول محصور بالأدمن فقط.');
+    return;
+  }
   editTargetId = studyId;
   const students = loadStudents();
   const s = students.find(x=>x.studyId === studyId);
   if(!s) return alert('لم يتم العثور على الطالب');
   $('editStudentInfo').textContent = `${s.name} — ${s.studyId}`;
-  // fill inputs
   const g = s.grades || [null,null,null,null];
   $('g1').value = g[0]===null?'':g[0];
   $('g2').value = g[1]===null?'':g[1];
@@ -240,18 +265,24 @@ window.openEditGrades = function(studyId){
 };
 
 $('closeEditBtn').addEventListener('click', ()=>{ hide(editModal); editTargetId = null; });
+
 $('saveGradesBtn').addEventListener('click', ()=>{
-  if(!editTargetId) return;
+  console.log('saveGradesBtn clicked. isAdmin=', isAdminLogged(), 'editTargetId=', editTargetId);
+  if(!isAdminLogged()){
+    alert('غير مسموح: يجب تسجيل دخول الأدمن أولاً.');
+    return;
+  }
+  if(!editTargetId) { alert('خطأ: لا يوجد طالب محدد للتحرير'); hide(editModal); return; }
+
   const g1 = $('g1').value.trim();
   const g2 = $('g2').value.trim();
   const g3 = $('g3').value.trim();
   const g4 = $('g4').value.trim();
-  // validate numbers or empty
   const arr = [g1,g2,g3,g4].map(v => v === '' ? null : Number(v));
   for(const v of arr){
     if(v !== null && (isNaN(v) || v<0 || v>100)){ alert('الدرجات يجب أن تكون أرقاماً بين 0 و100'); return; }
   }
-  // save
+
   const students = loadStudents();
   const idx = students.findIndex(s=>s.studyId === editTargetId);
   if(idx === -1) { alert('الطالب غير موجود'); hide(editModal); return; }
@@ -260,9 +291,18 @@ $('saveGradesBtn').addEventListener('click', ()=>{
   hide(editModal);
   editTargetId = null;
   renderAdminTable();
-  renderStudentView(); // in case current student viewed his page, update it
+  renderStudentView(); // تحديث واجهة الطالب إن كانت مفتوحة
+  alert('تم حفظ الدرجات بنجاح.');
 });
 
 // init UI
 switchTo('register');
 renderStudentView();
+
+// عند تحميل الصفحة: إذا كان الأدمن مسجلاً من قبل في الجلسة، اعرض الحالة
+if(isAdminLogged()){
+  $('adminStatus').textContent = 'متصل (أدمن)';
+  renderAdminTable();
+} else {
+  $('adminStatus').textContent = 'غير متصل';
+}
